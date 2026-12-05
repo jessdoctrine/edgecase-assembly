@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EdgeCase Assembly</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100f17;color:#f3eee4;font:16px system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:clamp(18px,4vw,56px)}header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid #50465d;padding-bottom:20px}h1{font-size:clamp(38px,8vw,94px);line-height:.9;margin:10px 0;letter-spacing:-.075em}h2,h3,p{margin:0 0 12px}.tag,label,output{font:700 14px ui-monospace,monospace;color:#d8ff81}small{color:#c5b9cd}.floor{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:16px;margin:24px 0;padding:16px;background:radial-gradient(#443652 1px,transparent 1px) 0 0/16px 16px;border:1px solid #55465f}.bay,section.panel{background:#1d1928;border:1px solid #564966;padding:18px}.bay{border-top:4px solid #fdb27f}.bay.core{border-top-color:#d8ff81}.bay:last-child{border-top-color:#cfadff}.bay ul{padding-left:20px;margin-bottom:0}.bay li{margin:6px 0}.on{color:#fff}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}section.panel+section.panel{margin-top:16px}label{display:block;margin-top:10px}textarea,input,select{display:block;width:100%;padding:10px;color:inherit;background:#12101a;border:1px solid #716283;border-radius:3px;font:inherit;margin:5px 0 10px}textarea{resize:vertical}button{font:700 14px system-ui;padding:9px 13px;border:1px solid #d8ff81;background:#d8ff81;color:#191921;border-radius:3px;cursor:pointer;margin:3px 4px 3px 0}button.alt{background:transparent;color:#d8ff81}button:disabled{opacity:.5;cursor:default}article{border-top:1px solid #564966;padding:12px 0}article p{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:#d8ff81}#notice{min-height:24px}a{color:#d8ff81}.amounts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:700px){.floor,.grid{grid-template-columns:1fr}} 
+</style>
+<main>
+<header><div><div class="tag">EDGECASE LABS</div><h1>Assembly</h1><p>ChatGPT coordinates your marketplace workers.</p></div><div><label for="goal">Simulated release goal</label><progress id="goal" max="1000000000" value="0"></progress><div id="sim"></div></div></header>
+<div class="floor">
+<div class="bay"><h3>Etsy studio</h3><ul id="etsy"></ul></div>
+<div class="bay core"><h3>ChatGPT · Coordinator</h3><p>Give ChatGPT a product brief, then import its assignments for the specialized workers.</p><a href="https://chatgpt.com/" target="_blank" rel="noopener">Open ChatGPT</a></div>
+<div class="bay"><h3>OfferUp workshop</h3><ul id="offerup"></ul></div>
+</div>
+<div class="grid"><div>
+<section class="panel"><h2>Send a brief</h2><label for="brief">Product, condition, price, and what you need</label><textarea id="brief" rows="3" placeholder="Example: Black Dell monitor, 24 inches, tested, small scratch on stand, asking $45. Draft an OfferUp listing."></textarea><button id="prompt">Generate coordinator prompt</button><button class="alt" id="demo">Load demo assignments</button><div id="outbox" hidden><label for="promptText">Copy into your ChatGPT chat</label><textarea id="promptText" rows="6" readonly></textarea></div>
+<form id="import"><label for="plan">Paste ChatGPT’s JSON response</label><textarea id="plan" rows="3" required></textarea><button>Import assignments</button></form><p id="notice" role="status"></p></section>
+<section class="panel"><h2>Review queue</h2><div id="queue"></div></section></div>
+<div><section class="panel"><h2>Real sales ledger</h2><p>Enter completed sales. Net is revenue minus the fees and costs you enter.</p>
+<form id="ledger"><label for="item">Sale</label><input id="item" required maxlength="150" placeholder="Sold item"><label for="channel">Marketplace</label><select id="channel"><option>Etsy</option><option>OfferUp</option><option>Other</option></select>
+<div class="amounts"><div><label for="gross">Revenue</label><input id="gross" type="number" step=".01" min="0" max="1000000000" required></div><div><label for="fees">Fees</label><input id="fees" type="number" step=".01" min="0" max="1000000000" placeholder="0"></div><div><label for="costs">Costs</label><input id="costs" type="number" step=".01" min="0" max="1000000000" placeholder="0"></div></div><button>Log sale</button></form><p id="total"></p><div id="sales"></div><small>Assignments and sales are saved in this browser.</small></section></div></div></main>
+<script>
+const workers = {etsy:["Product research","Listing copy","Search tags","Quality review"],offerup:["Listing draft","Pickup prep"]};
+const names = Object.values(workers).flat();
+const el = id => document.getElementById(id);
+const key = "edgecase-assembly-v1";
+const goal = 1_000_000_000;
+let state = {tasks:[], sales:[], sim:0};
+try { const saved = localStorage.getItem(key); if(saved) state = JSON.parse(saved); } catch {}
+const usd = cents => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
+const node = (tag,content) => { const element = document.createElement(tag); element.textContent = content; return element; };
+function save() {
+  try { localStorage.setItem(key,JSON.stringify(state)); }
+  catch { el("notice").textContent = "Browser storage is unavailable. Changes last until this tab closes."; }
+  render();
+}
+function action(label,fn) {
+  const button = node("button",label);
+  button.className = "alt";
+  button.onclick = fn;
+  return button;
+}
+function render() {
+  el("goal").value = state.sim;
+  el("sim").textContent = usd(state.sim * 100) + (state.sim >= goal ? " · Crew released" : " simulated");
+  for (const [bay,crew] of Object.entries(workers)) {
+    el(bay).replaceChildren(...crew.map(name => node("li", name + " · " + state.tasks.filter(t => t.worker === name && !t.approved).length + " to review")));
+  }
+  el("queue").replaceChildren(...state.tasks.map(task => {
+    const card = node("article","");
+    card.append(node("h3",task.title),node("small",task.worker + (task.demo ? " · Demo" : "") + (task.approved ? " · Approved" : "")),node("p",task.draft));
+    if (!task.approved) card.append(action("Approve draft",() => {
+      task.approved = true;
+      if(task.demo) state.sim += 250_000_000;
+      save();
+    }));
+    card.append(action("Remove",() => {state.tasks = state.tasks.filter(t => t !== task); save();}));
+    return card;
+  }));
+  if (!state.tasks.length) el("queue").append(node("p","Incoming assignments will appear here."));
+  const net = sale => sale.gross-sale.fees-sale.costs;
+  el("total").textContent = "Net tracked: " + usd(state.sales.reduce((sum,sale) => sum+net(sale),0));
+  el("sales").replaceChildren(...state.sales.map(sale => {
+    const card = node("article","");
+    card.append(node("h3",sale.item),node("p",sale.channel+" · "+usd(net(sale))+" net"),action("Remove sale",() => {state.sales = state.sales.filter(s => s !== sale); save();}));
+    return card;
+  }));
+}
+el("prompt").onclick = () => {
+  const brief = el("brief").value.trim();
+  if (!brief) {el("brief").focus(); return;}
+  el("promptText").value = [
+    "You are the ChatGPT coordinator for EdgeCase Assembly.",
+    "Make up to six assignments for workers whose roles fit this brief: "+names.join(", ")+".",
+    'Return only a JSON array with objects shaped like {"worker":"Listing draft","title":"Short assignment title","draft":"Reviewable draft or concrete next action"}.',
+    "Use only facts from the brief. Flag missing facts for review. Do not claim to access accounts, research live listings, or publish anything.",
+    "Product brief: "+brief
+  ].join("\n");
+  el("outbox").hidden = false;
+  el("promptText").focus();
+  el("promptText").select();
+};
+el("demo").onclick = () => {
+  if (state.tasks.some(task => task.demo) || state.sim >= goal) {el("notice").textContent = "Demo already started."; return;}
+  const examples = [
+    ["Product research","Outline an Etsy launch","Check demand for a printable work-session planner before making the product."],
+    ["Listing copy","Draft the Etsy listing","Printable work-session planner with room for a goal, a timer, and a quick wrap-up."],
+    ["Listing draft","Draft a local sale","24-inch Dell monitor, tested, with a small scratch on the stand. Asking $45."],
+    ["Pickup prep","Prepare pickup handoff","Ask the buyer for a preferred pickup window after confirming availability."]
+  ];
+  state.tasks.unshift(...examples.slice(0,Math.ceil((goal-state.sim)/250_000_000)).map(([worker,title,draft]) => ({worker,title,draft,demo:true,approved:false})));
+  save();
+};
+el("import").onsubmit = event => {
+  event.preventDefault();
+  let tasks;
+  try {
+    tasks = JSON.parse(el("plan").value.trim().replace(/^```(?:json)?\s*|\s*```$/gi,""));
+    if (!Array.isArray(tasks) || !tasks.length || tasks.length > 24 || !tasks.every(t => t && names.includes(t.worker) && typeof t.title === "string" && t.title.trim() && typeof t.draft === "string" && t.draft.trim())) throw Error();
+  } catch {
+    el("notice").textContent = "Paste a JSON array of 1–24 assignments with a listed worker, title, and draft.";
+    return;
+  }
+  state.tasks.unshift(...tasks.map(({worker,title,draft}) => ({worker,title,draft,approved:false,demo:false})));
+  el("plan").value = "";
+  el("notice").textContent = tasks.length+" assignments imported.";
+  save();
+};
+el("ledger").onsubmit = event => {
+  event.preventDefault();
+  const item = el("item").value.trim();
+  if (!item) {el("item").focus(); return;}
+  const cents = id => Math.round(Number(el(id).value)*100);
+  state.sales.unshift({item,channel:el("channel").value,gross:cents("gross"),fees:cents("fees"),costs:cents("costs")});
+  event.target.reset();
+  save();
+};
+render();
+</script></html>
