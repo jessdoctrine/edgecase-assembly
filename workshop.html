@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EdgeCase Assembly</title>
+<style>
+:root{color-scheme:dark;--ink:#eeeaf2;--lime:#d8ff81;--line:#45394e;--muted:#c2b5cc}
+*{box-sizing:border-box}body{margin:0;background:#110f16;color:var(--ink);font:16px system-ui}main{max-width:1080px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bottom:1px solid var(--line);margin-bottom:20px}h1{font-size:clamp(42px,8vw,82px);letter-spacing:-.07em;margin:0}h2,h3{margin:0 0 12px}p{margin:8px 0 16px}.label,label{color:var(--lime);font:700 .86rem ui-monospace,monospace}.floor{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px 14px 42px;background:radial-gradient(#45394e 1px,transparent 1px) 0 0/14px 14px;border:1px solid var(--line);margin-bottom:16px}.station,section,article{background:#201a28;border:1px solid var(--line);padding:16px}.station{font-size:.85rem;overflow-wrap:anywhere}.station.active{border-color:var(--lime);color:var(--lime)}.crew{position:absolute;bottom:12px;left:12.5%;display:flex;gap:6px;transform:translateX(-50%);transition:left .42s ease}.crew i{width:10px;height:10px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime)}.crew i:nth-child(2){background:#fda5db;transform:translateY(4px)}.crew i:nth-child(3){background:#bea9ff;transform:translateY(-3px)}.busy i{animation:walk .54s alternate infinite}@keyframes walk{to{translate:0 -4px}}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:start}label{display:block;margin-top:12px}input,textarea{display:block;width:100%;font:inherit;padding:9px;color:inherit;background:#131017;border:1px solid #70607a;margin:5px 0}textarea{resize:vertical}button{font:700 .9rem system-ui;cursor:pointer;background:var(--lime);color:#161218;border:1px solid var(--lime);padding:8px 12px;margin:8px 5px 0 0}button.secondary{background:transparent;color:var(--lime)}small{color:var(--muted)}article{margin:10px 0;background:#17131d;overflow-wrap:anywhere}.photos{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.photos img{width:58px;height:58px;object-fit:cover}.draft{margin-top:14px}#status{min-height:1.4em;color:var(--lime)}@media(max-width:700px){.grid{grid-template-columns:1fr}.station{padding:8px}}@media(prefers-reduced-motion:reduce){.crew{transition:none}.busy i{animation:none}}
+
+.floor{background-color:#181420;background-image:linear-gradient(30deg,#40334a55 12%,transparent 12.5%,transparent 87%,#40334a55 87.5%),linear-gradient(150deg,#40334a55 12%,transparent 12.5%,transparent 87%,#40334a55 87.5%);background-size:38px 44px;padding-bottom:46px}
+.station{border-radius:8px;min-height:125px;transition:background .2s,border-color .2s}.station strong,.station small{display:block}.station small{margin-top:5px}.worker{display:block;font-size:2rem;margin-bottom:8px;transform-origin:bottom center}.station.active{background:#293025}.station.active .worker{animation:walk .54s alternate infinite}.market{display:inline-block;color:var(--lime);padding:8px 0}.photos a{color:var(--lime)}@media(max-width:450px){.station{font-size:.72rem}.worker{font-size:1.35rem}}
+@media(prefers-reduced-motion:reduce){.station.active .worker{animation:none}}
+</style>
+<main>
+<header><a class="label" href="./index.html">EDGECASE ASSEMBLY</a><h1>Assembly</h1><p>OfferUp workshop</p></header>
+<div class="floor" aria-label="Workshop floor">
+  <div class="station"><span class="worker" aria-hidden="true">📦</span><strong>Intake</strong><small>Checks item and photos</small></div><div class="station"><span class="worker" aria-hidden="true">🖥️</span><strong>Coordinator</strong><small>Routes the job</small></div><div class="station"><span class="worker" aria-hidden="true">⌨️</span><strong>Copywriter</strong><small>Drafts the listing</small></div><div class="station"><span class="worker" aria-hidden="true">🔎</span><strong>Reviewer</strong><small>Flags missing details</small></div>
+  <div class="crew" aria-hidden="true"><i></i><i></i><i></i></div>
+</div>
+<div class="grid">
+<section>
+<h2>Add an item</h2>
+<p id="mode"><small>Simulated workers · Drafts saved in this browser</small></p><a class="market" href="https://offerup.com/" target="_blank" rel="noopener noreferrer">Open OfferUp to sign in or post ↗</a>
+<form id="intake">
+<label for="item">Item name</label><input id="item" required maxlength="120" placeholder="24-inch Dell monitor">
+<label for="price">Asking price ($)</label><input id="price" type="number" min="0" max="1000000" step=".01">
+<label for="details">Condition, specs and pickup details</label><textarea id="details" rows="4" maxlength="2500" placeholder="Tested and working. Small scratch on stand."></textarea>
+<label for="photos">Photos (optional, up to 3)</label><input id="photos" type="file" multiple accept="image/jpeg,image/png,image/webp">
+<button>Start</button><button type="button" class="secondary" id="sample">Load Dell details</button>
+</form>
+<p id="status" role="status"></p>
+</section>
+<section><h2>Listing queue</h2><div id="queue"></div></section>
+</div>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const storeKey = "edgecase-assembly-offerup-v1";
+const channels = [["offerup", "OfferUp"]];
+const stages = [...document.querySelectorAll(".station")];
+const crew = document.querySelector(".crew");
+let jobs = [];
+let running = false;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(storeKey) || "[]");
+  if (Array.isArray(saved)) jobs = saved;
+} catch {}
+for (const job of jobs) if (job.state === "Working") job.state = "Queued";
+
+function persist() {
+  try { localStorage.setItem(storeKey, JSON.stringify(jobs)); }
+  catch { el("status").textContent = "Browser storage is full or unavailable. New drafts are available in this tab."; }
+}
+function node(tag, text) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+function button(label, handler) {
+  const element = node("button", label);
+  element.type = "button";
+  element.className = "secondary";
+  element.onclick = handler;
+  return element;
+}
+function render() {
+  const queue = el("queue");
+  queue.replaceChildren();
+  if (!jobs.length) queue.append(node("p", "Your listings will appear here."));
+  for (const job of jobs) {
+    const card = node("article");
+    card.append(node("h3", job.item), node("small", job.state + (job.source ? " · " + job.source : "")));
+    if (job.photos.length) {
+      const strip = node("div");
+      strip.className = "photos";
+      for (const url of job.photos) {
+        const image = node("img");
+        image.src = url;
+        image.alt = job.item + " photo";
+        const download = node("a");
+        download.href = url;
+        download.download = "listing-photo-" + (strip.children.length + 1) + ".jpg";
+        download.title = "Download listing photo";
+        download.append(image);
+        strip.append(download);
+      }
+      card.append(strip);
+    }
+    if (job.error) card.append(node("p", job.error));
+    if (job.drafts) {
+      for (const [key, label] of channels) {
+        const draft = node("div");
+        draft.className = "draft";
+        const title = node("input");
+        const description = node("textarea");
+        title.setAttribute("aria-label", label + " title");
+        description.setAttribute("aria-label", label + " description");
+        title.value = job.drafts[key].title;
+        description.value = job.drafts[key].description;
+        description.rows = 3;
+        title.oninput = () => { job.drafts[key].title = title.value; persist(); };
+        description.oninput = () => { job.drafts[key].description = description.value; persist(); };
+        draft.append(node("strong", label), title, description, button("Copy listing", async () => {
+          try {
+            await navigator.clipboard.writeText(title.value + "\n\n" + description.value);
+            el("status").textContent = label + " listing copied.";
+          } catch {
+            description.focus();
+            description.select();
+            el("status").textContent = "Copy the selected description and the title above it.";
+          }
+        }));
+        card.append(draft);
+      }
+      if (job.drafts.checks.length) card.append(node("p", job.drafts.checks.join(" ")));
+    }
+    if (job.state === "Needs retry") card.append(button("Retry", () => {
+      job.state = "Queued";
+      delete job.error;
+      persist();
+      render();
+      processQueue();
+    }));
+    if (job.state !== "Working") card.append(button("Remove job", () => {
+      if (!confirm("Remove this item and its drafts?")) return;
+      jobs = jobs.filter(item => item !== job);
+      persist();
+      render();
+    }));
+    queue.append(card);
+  }
+}
+function move(stage) {
+  crew.style.left = (12.5 + stage * 25) + "%";
+  stages.forEach((station, index) => station.classList.toggle("active", index === stage));
+}
+const pause = () => new Promise(resolve => setTimeout(resolve, 470));
+
+function localDraft(job) {
+  const price = job.price === null ? "" : new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(job.price);
+  const details = job.details ? "\n\n" + job.details : "";
+  const checks = [];
+  if (!price) checks.push("Add an asking price before posting.");
+  if (!job.details) checks.push("Add the condition and any flaws before posting.");
+  if (!job.photos.length) checks.push("Add photos before posting.");
+  return {
+    offerup:{title:job.item, description:(price ? "Asking " + price + "." : job.item) + details + "\n\nMessage me if interested."},
+    checks
+  };
+}
+async function processQueue() {
+  if (running) return;
+  running = true;
+  crew.classList.add("busy");
+  for (let job = jobs.find(item => item.state === "Queued"); job; job = jobs.find(item => item.state === "Queued")) {
+    job.state = "Working";
+    move(0);
+    persist();
+    render();
+    await pause();
+    try {
+      move(1);
+      await pause();
+      move(2);
+      job.drafts = localDraft(job);
+      await pause();
+      move(3);
+      await pause();
+      job.state = "Ready for review";
+    } catch (error) {
+      job.state = "Needs retry";
+      job.error = error.message;
+    }
+    persist();
+    render();
+  }
+  crew.classList.remove("busy");
+  stages.forEach(station => station.classList.remove("active"));
+  running = false;
+}
+async function preparePhoto(file) {
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 20_000_000) {
+    throw Error("Choose JPEG, PNG or WebP photos under 20 MB each.");
+  }
+  const image = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1000 / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", .72);
+  } finally { image.close(); }
+}
+el("sample").onclick = () => {
+  el("item").value = "Dell S2725HS Monitor";
+  el("details").value = "Lightly used a few times over a month or two. Mostly stored in its original box.";
+};
+el("intake").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.target;
+  const submit = form.querySelector("button");
+  const item = el("item").value.trim();
+  const price = el("price").value === "" ? null : Number(el("price").value);
+  const details = el("details").value.trim();
+  const files = [...el("photos").files];
+  if (!item || files.length > 3) {
+    el("status").textContent = !item ? "Enter an item name." : "Choose up to three photos.";
+    return;
+  }
+  submit.disabled = true;
+  try {
+    const photos = await Promise.all(files.map(preparePhoto));
+    jobs.push({item, price, details, photos, state:"Queued"});
+    form.reset();
+    el("status").textContent = item + " added to the queue.";
+    persist();
+    render();
+    processQueue();
+  } catch (error) {
+    el("status").textContent = error.message || "Could not read the selected photo.";
+  } finally { submit.disabled = false; }
+};
+render();
+processQueue();
+</script>
+</html>
