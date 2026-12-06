@@ -79,13 +79,25 @@ el("prompt").onclick = () => {
   el("promptText").focus();
   el("promptText").select();
 };
+const previousParkerDrafts = [["Product research","Find Parker SS23CG-6 price comps","Find exact-part-number comps and record condition, price, and sale unit. Compare small-lot and bulk pricing after the inventory unit is confirmed."],["Listing draft","Draft the Parker bulk listing","Parker SS23CG-6 hose marked 8 mm (5/16 in.). Add confirmed quantity, lengths, condition, fittings, asking price, and photos before posting."],["Quality review","Verify Parker inventory","Confirm whether about 2,000 refers to feet, pieces, or complete assemblies. Verify part markings, lengths, fittings, and condition."]];
+const parkerAssignments = [["Product research","Find Parker SS23CG-6 price comps","Compare individual hoses with fittings against listings with matching lengths, fitting types, and condition. Record asking prices and verified sold prices separately. Estimate per-hose and bulk pricing from comparable sales."],["Listing draft","Draft the Parker bulk listing","Parker SS23CG-6 hose marked 8 mm (5/16 in.), with fittings. Approximately 2,000 individual hoses available. Add lengths, fitting types, condition, photos, and asking price before posting."],["Quality review","Verify Parker inventory","Count or sample the approximately 2,000 individual hoses with fittings. Group them by length, fitting type, and condition. Photograph both ends and check for assembly tags or part numbers."]];
+let parkerUpdated = false;
+for (const task of state.tasks.filter(task => task.parker)) {
+  const index = previousParkerDrafts.findIndex(([worker,title,draft]) =>
+    task.worker === worker && task.title === title && task.draft === draft);
+  if (index !== -1) {
+    task.draft = parkerAssignments[index][2];
+    task.approved = false;
+    parkerUpdated = true;
+  }
+}
 el("parker").onclick = () => {
   if (state.tasks.some(task => task.parker)) {
     el("notice").textContent = "Parker assignments are already in the queue.";
     return;
   }
-  const assignments = [["Product research","Find Parker SS23CG-6 price comps","Find exact-part-number comps and record condition, price, and sale unit. Compare small-lot and bulk pricing after the inventory unit is confirmed."],["Listing draft","Draft the Parker bulk listing","Parker SS23CG-6 hose marked 8 mm (5/16 in.). Add confirmed quantity, lengths, condition, fittings, asking price, and photos before posting."],["Quality review","Verify Parker inventory","Confirm whether about 2,000 refers to feet, pieces, or complete assemblies. Verify part markings, lengths, fittings, and condition."]];
-  state.tasks.unshift(...assignments.map(([worker,title,draft]) => ({worker,title,draft,parker:true,approved:false,demo:false})));
+
+  state.tasks.unshift(...parkerAssignments.map(([worker,title,draft]) => ({worker,title,draft,parker:true,approved:false,demo:false})));
   el("notice").textContent = "Three Parker assignments added.";
   save();
 };
@@ -124,6 +136,7 @@ el("ledger").onsubmit = event => {
   event.target.reset();
   save();
 };
-render();
+if (parkerUpdated) save();
+else render();
 </script></html>
 
