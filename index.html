@@ -12,9 +12,9 @@
 <div class="bay"><h3>OfferUp workshop</h3><ul id="offerup"></ul></div>
 </div>
 <div class="grid"><div>
-<section class="panel"><h2>Send a brief</h2><label for="brief">Product, condition, price, and what you need</label><textarea id="brief" rows="3" placeholder="Example: Black Dell monitor, 24 inches, tested, small scratch on stand, asking $45. Draft an OfferUp listing."></textarea><button id="prompt">Generate coordinator prompt</button><button type="button" id="parker">Add Parker assignments</button><button class="alt" id="demo">Load demo assignments</button><div id="outbox" hidden><label for="promptText">Copy into your ChatGPT chat</label><textarea id="promptText" rows="6" readonly></textarea></div>
+<section class="panel"><h2>Send a brief</h2><label for="brief">Product, condition, price, and what you need</label><textarea id="brief" rows="3" placeholder="Example: Black Dell monitor, 24 inches, tested, small scratch on stand, asking $45. Draft an OfferUp listing."></textarea><button id="prompt">Generate coordinator prompt</button><button type="button" id="parker">Add Parker assignments</button><button class="alt" id="demo">Load demo assignments</button><p id="queue-action" role="status" hidden></p><div id="outbox" hidden><label for="promptText">Copy into your ChatGPT chat</label><textarea id="promptText" rows="6" readonly></textarea></div>
 <form id="import"><label for="plan">Paste ChatGPT’s JSON response</label><textarea id="plan" rows="3" required></textarea><button>Import assignments</button></form><p id="notice" role="status"></p></section>
-<section class="panel"><h2>Review queue</h2><div id="queue"></div></section></div>
+<section class="panel" aria-labelledby="queue-heading"><h2 id="queue-heading" tabindex="-1">Review queue</h2><p id="queue-summary" hidden></p><div id="queue"></div></section></div>
 <div><section class="panel"><h2>Real sales ledger</h2><p>Enter completed sales. Net is revenue minus the fees and costs you enter.</p>
 <form id="ledger"><label for="item">Sale</label><input id="item" required maxlength="150" placeholder="Sold item"><label for="channel">Marketplace</label><select id="channel"><option>OfferUp</option><option>Other</option></select>
 <div class="amounts"><div><label for="gross">Revenue</label><input id="gross" type="number" step=".01" min="0" max="1000000000" required></div><div><label for="fees">Fees</label><input id="fees" type="number" step=".01" min="0" max="1000000000" placeholder="0"></div><div><label for="costs">Costs</label><input id="costs" type="number" step=".01" min="0" max="1000000000" placeholder="0"></div></div><button>Log sale</button></form><p id="total"></p><div id="sales"></div><small>Assignments and sales are saved in this browser.</small></section></div></div></main>
@@ -93,18 +93,28 @@ for (const task of state.tasks.filter(task => task.parker)) {
     parkerUpdated = true;
   }
 }
-el("parker").onclick = () => {
-  if (state.tasks.some(task => task.parker)) {
-    el("notice").textContent = "Parker assignments are already in the queue.";
-    return;
+function showQueue(message) {
+  for (const id of ["queue-action", "queue-summary"]) {
+    el(id).textContent = message;
+    el(id).hidden = false;
   }
-
-  state.tasks.unshift(...parkerAssignments.map(([worker,title,draft]) => ({worker,title,draft,parker:true,approved:false,demo:false})));
-  el("notice").textContent = "Three Parker assignments added.";
-  save();
+  el("queue-heading").focus();
+  el("queue-heading").scrollIntoView({block: "start"});
+}
+el("parker").onclick = () => {
+  const missing = parkerAssignments.filter(([worker, title]) =>
+    !state.tasks.some(task => task.parker && task.worker === worker && task.title === title));
+  if (missing.length) {
+    state.tasks.unshift(...missing.map(([worker,title,draft]) => ({worker,title,draft,parker:true,approved:false,demo:false})));
+    save();
+  }
+  showQueue(missing.length ? `Added ${missing.length} Parker assignments to the review queue.` : "Parker assignments are already in the review queue.");
 };
 el("demo").onclick = () => {
-  if (state.tasks.some(task => task.demo) || state.sim >= goal) {el("notice").textContent = "Demo already started."; return;}
+  if (state.tasks.some(task => task.demo) || state.sim >= goal) {
+    showQueue(state.sim >= goal ? "The demo goal is complete." : "Demo assignments are already in the review queue.");
+    return;
+  }
   const examples = [
     ["Product research","Compare local prices","Look up comparable Dell monitors and record model, condition, and asking price."],
     ["Quality review","Verify the monitor details","Confirm size, model, condition, included cables, and whether the monitor was tested."],
@@ -113,6 +123,7 @@ el("demo").onclick = () => {
   ];
   state.tasks.unshift(...examples.slice(0,Math.ceil((goal-state.sim)/250_000_000)).map(([worker,title,draft]) => ({worker,title,draft,demo:true,approved:false})));
   save();
+  showQueue("Demo assignments added to the review queue.");
 };
 el("import").onsubmit = event => {
   event.preventDefault();
@@ -126,8 +137,9 @@ el("import").onsubmit = event => {
   }
   state.tasks.unshift(...tasks.map(({worker,title,draft}) => ({worker,title,draft,approved:false,demo:false})));
   el("plan").value = "";
-  el("notice").textContent = tasks.length+" assignments imported.";
+  el("notice").textContent = "";
   save();
+  showQueue(tasks.length+" assignments imported into the review queue.");
 };
 el("ledger").onsubmit = event => {
   event.preventDefault();
