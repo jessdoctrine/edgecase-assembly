@@ -5,21 +5,21 @@
 *{box-sizing:border-box}body{margin:0;background:#100f17;color:#f3eee4;font:16px system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:clamp(18px,4vw,56px)}header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid #50465d;padding-bottom:20px}h1{font-size:clamp(38px,8vw,94px);line-height:.9;margin:10px 0;letter-spacing:-.075em}h2,h3,p{margin:0 0 12px}.tag,label,output{font:700 14px ui-monospace,monospace;color:#d8ff81}small{color:#c5b9cd}.floor{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:16px;margin:24px 0;padding:16px;background:radial-gradient(#443652 1px,transparent 1px) 0 0/16px 16px;border:1px solid #55465f}.bay,section.panel{background:#1d1928;border:1px solid #564966;padding:18px}.bay{border-top:4px solid #fdb27f}.bay.core{border-top-color:#d8ff81}.bay:last-child{border-top-color:#cfadff}.bay ul{padding-left:20px;margin-bottom:0}.bay li{margin:6px 0}.on{color:#fff}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}section.panel+section.panel{margin-top:16px}label{display:block;margin-top:10px}textarea,input,select{display:block;width:100%;padding:10px;color:inherit;background:#12101a;border:1px solid #716283;border-radius:3px;font:inherit;margin:5px 0 10px}textarea{resize:vertical}button{font:700 14px system-ui;padding:9px 13px;border:1px solid #d8ff81;background:#d8ff81;color:#191921;border-radius:3px;cursor:pointer;margin:3px 4px 3px 0}button.alt{background:transparent;color:#d8ff81}button:disabled{opacity:.5;cursor:default}article{border-top:1px solid #564966;padding:12px 0}article p{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:#d8ff81}#notice{min-height:24px}a{color:#d8ff81}.amounts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:700px){.floor,.grid{grid-template-columns:1fr}} 
 </style>
 <main>
-<header><div><div class="tag">EDGECASE LABS</div><h1>Assembly</h1><p>ChatGPT coordinates your marketplace workers.</p></div><div><label for="goal">Simulated release goal</label><progress id="goal" max="1000000000" value="0"></progress><div id="sim"></div></div></header>
+<header><div><div class="tag">EDGECASE LABS</div><h1>Assembly</h1><p>Prepare and review marketplace assignments.</p></div><div><label for="goal">Simulated release goal</label><progress id="goal" max="1000000000" value="0"></progress><div id="sim"></div></div></header>
 <div class="floor">
-<div class="bay"><h3>Etsy studio</h3><ul id="etsy"></ul></div>
+<div class="bay"><h3>Research and review</h3><ul id="research"></ul></div>
 <div class="bay core"><h3>ChatGPT · Coordinator</h3><p>Give ChatGPT a product brief, then import its assignments for the specialized workers.</p><a href="https://chatgpt.com/" target="_blank" rel="noopener">Open ChatGPT</a></div>
 <div class="bay"><h3>OfferUp workshop</h3><ul id="offerup"></ul></div>
 </div>
 <div class="grid"><div>
-<section class="panel"><h2>Send a brief</h2><label for="brief">Product, condition, price, and what you need</label><textarea id="brief" rows="3" placeholder="Example: Black Dell monitor, 24 inches, tested, small scratch on stand, asking $45. Draft an OfferUp listing."></textarea><button id="prompt">Generate coordinator prompt</button><button class="alt" id="demo">Load demo assignments</button><div id="outbox" hidden><label for="promptText">Copy into your ChatGPT chat</label><textarea id="promptText" rows="6" readonly></textarea></div>
+<section class="panel"><h2>Send a brief</h2><label for="brief">Product, condition, price, and what you need</label><textarea id="brief" rows="3" placeholder="Example: Black Dell monitor, 24 inches, tested, small scratch on stand, asking $45. Draft an OfferUp listing."></textarea><button id="prompt">Generate coordinator prompt</button><button type="button" id="parker">Add Parker assignments</button><button class="alt" id="demo">Load demo assignments</button><div id="outbox" hidden><label for="promptText">Copy into your ChatGPT chat</label><textarea id="promptText" rows="6" readonly></textarea></div>
 <form id="import"><label for="plan">Paste ChatGPT’s JSON response</label><textarea id="plan" rows="3" required></textarea><button>Import assignments</button></form><p id="notice" role="status"></p></section>
 <section class="panel"><h2>Review queue</h2><div id="queue"></div></section></div>
 <div><section class="panel"><h2>Real sales ledger</h2><p>Enter completed sales. Net is revenue minus the fees and costs you enter.</p>
-<form id="ledger"><label for="item">Sale</label><input id="item" required maxlength="150" placeholder="Sold item"><label for="channel">Marketplace</label><select id="channel"><option>Etsy</option><option>OfferUp</option><option>Other</option></select>
+<form id="ledger"><label for="item">Sale</label><input id="item" required maxlength="150" placeholder="Sold item"><label for="channel">Marketplace</label><select id="channel"><option>OfferUp</option><option>Other</option></select>
 <div class="amounts"><div><label for="gross">Revenue</label><input id="gross" type="number" step=".01" min="0" max="1000000000" required></div><div><label for="fees">Fees</label><input id="fees" type="number" step=".01" min="0" max="1000000000" placeholder="0"></div><div><label for="costs">Costs</label><input id="costs" type="number" step=".01" min="0" max="1000000000" placeholder="0"></div></div><button>Log sale</button></form><p id="total"></p><div id="sales"></div><small>Assignments and sales are saved in this browser.</small></section></div></div></main>
 <script>
-const workers = {etsy:["Product research","Listing copy","Search tags","Quality review"],offerup:["Listing draft","Pickup prep"]};
+const workers = {research:["Product research","Quality review"],offerup:["Listing draft","Pickup prep"]};
 const names = Object.values(workers).flat();
 const el = id => document.getElementById(id);
 const key = "edgecase-assembly-v1";
@@ -79,11 +79,21 @@ el("prompt").onclick = () => {
   el("promptText").focus();
   el("promptText").select();
 };
+el("parker").onclick = () => {
+  if (state.tasks.some(task => task.parker)) {
+    el("notice").textContent = "Parker assignments are already in the queue.";
+    return;
+  }
+  const assignments = [["Product research","Find Parker SS23CG-6 price comps","Find exact-part-number comps and record condition, price, and sale unit. Compare small-lot and bulk pricing after the inventory unit is confirmed."],["Listing draft","Draft the Parker bulk listing","Parker SS23CG-6 hose marked 8 mm (5/16 in.). Add confirmed quantity, lengths, condition, fittings, asking price, and photos before posting."],["Quality review","Verify Parker inventory","Confirm whether about 2,000 refers to feet, pieces, or complete assemblies. Verify part markings, lengths, fittings, and condition."]];
+  state.tasks.unshift(...assignments.map(([worker,title,draft]) => ({worker,title,draft,parker:true,approved:false,demo:false})));
+  el("notice").textContent = "Three Parker assignments added.";
+  save();
+};
 el("demo").onclick = () => {
   if (state.tasks.some(task => task.demo) || state.sim >= goal) {el("notice").textContent = "Demo already started."; return;}
   const examples = [
-    ["Product research","Outline an Etsy launch","Check demand for a printable work-session planner before making the product."],
-    ["Listing copy","Draft the Etsy listing","Printable work-session planner with room for a goal, a timer, and a quick wrap-up."],
+    ["Product research","Compare local prices","Look up comparable Dell monitors and record model, condition, and asking price."],
+    ["Quality review","Verify the monitor details","Confirm size, model, condition, included cables, and whether the monitor was tested."],
     ["Listing draft","Draft a local sale","24-inch Dell monitor, tested, with a small scratch on the stand. Asking $45."],
     ["Pickup prep","Prepare pickup handoff","Ask the buyer for a preferred pickup window after confirming availability."]
   ];
@@ -116,3 +126,4 @@ el("ledger").onsubmit = event => {
 };
 render();
 </script></html>
+
